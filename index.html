@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Website Excation</title>
+  <style>
+    body {
+      font-family: "Courier New", monospace;
+      background: #0a0a0f;
+      color: #00f5ff;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+      flex-direction: column;
+    }
+    .box {
+      width: 420px;
+      padding: 25px;
+      border-radius: 15px;
+      background: rgba(10, 10, 25, 0.95);
+      box-shadow: 0 0 20px #00f5ff, 0 0 40px #ff00e6 inset;
+      text-align: center;
+    }
+    h2 {
+      margin-bottom: 20px;
+      font-size: 24px;
+      text-shadow: 0 0 10px #00f5ff, 0 0 20px #00aaff;
+    }
+    input {
+      width: 100%;
+      padding: 12px;
+      margin-bottom: 15px;
+      border: none;
+      outline: none;
+      border-radius: 8px;
+      background: #1a1a2e;
+      color: #00f5ff;
+      font-size: 14px;
+      box-shadow: 0 0 10px #00f5ff;
+    }
+    button {
+      padding: 10px 15px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: bold;
+      color: #fff;
+      cursor: pointer;
+      transition: 0.3s;
+      background: linear-gradient(45deg, #ff00e6, #00f5ff);
+      text-shadow: 0 0 5px #000;
+      box-shadow: 0 0 15px #ff00e6, 0 0 25px #00f5ff;
+      margin: 5px;
+    }
+    button.delete {
+      background: linear-gradient(45deg, #ff006e, #ff4da6);
+      box-shadow: 0 0 15px #ff006e, 0 0 25px #ff4da6;
+    }
+    .success, .error {
+      margin-top: 15px;
+      display: none;
+      font-weight: bold;
+    }
+    .success {
+      color: #00ff9d;
+      text-shadow: 0 0 8px #00ff9d, 0 0 15px #00ffaa;
+    }
+    .error {
+      color: #ff006e;
+      text-shadow: 0 0 8px #ff006e, 0 0 15px #ff4da6;
+    }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>💎 ADD TOKEN EXCATION</h2>
+    <input id="tokenInput" placeholder="Masukkan Token Bot">
+    <div>
+      <button onclick="addToken()">Tambah Token</button>
+      <button class="delete" onclick="removeToken()">Hapus Token</button>
+    </div>
+    <p id="message" class="success"></p>
+    <p id="error" class="error"></p>
+  </div>
+
+  <!-- Audio notif -->
+  <audio id="notifMusic">
+    <!-- ganti dengan link catbox kamu -->
+    <source src="https://files.catbox.moe/2l3tmx.jpg" type="audio/mpeg">
+  </audio>
+
+  <script>
+    const GH_OWNER = "dirgaxnx";              
+    const GH_REPO = "Databasex";              
+    const GH_FILE = "Token.json";             
+    const GH_TOKEN = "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";     
+
+    const API_URL = `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${GH_FILE}`;
+    let fileSha = null;
+
+    async function getTokens() {
+      const res = await fetch(API_URL, {
+        headers: { Authorization: `token ${GH_TOKEN}` }
+      });
+      const data = await res.json();
+      fileSha = data.sha;
+      const content = JSON.parse(atob(data.content));
+      return Array.isArray(content) ? content : content.tokens || [];
+    }
+
+    async function saveTokens(tokens, messageText) {
+      const msg = document.getElementById("message");
+      const err = document.getElementById("error");
+      const music = document.getElementById("notifMusic");
+
+      msg.style.display = "none";
+      err.style.display = "none";
+
+      await fetch(API_URL, {
+        method: "PUT",
+        headers: {
+          Authorization: `token ${GH_TOKEN}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          message: messageText,
+          content: btoa(JSON.stringify(tokens, null, 2)),
+          sha: fileSha
+        })
+      });
+
+      msg.innerText = "✅ " + messageText + "!";
+      msg.style.display = "block";
+
+      // 🎵 Play musik setiap berhasil
+      music.currentTime = 0;
+      music.play();
+    }
+
+    async function addToken() {
+      const input = document.getElementById("tokenInput");
+      const token = input.value.trim();
+      const err = document.getElementById("error");
+      err.style.display = "none";
+
+      if (!token) {
+        err.innerText = "⚠️ Harap isi token terlebih dahulu!";
+        err.style.display = "block";
+        return;
+      }
+
+      const tokens = await getTokens();
+      if (tokens.includes(token)) {
+        err.innerText = "⚠️ Token sudah ada!";
+        err.style.display = "block";
+        return;
+      }
+
+      tokens.push(token);
+      input.value = "";
+      saveTokens(tokens, "Token berhasil ditambahkan");
+    }
+
+    async function removeToken() {
+      const input = document.getElementById("tokenInput");
+      const token = input.value.trim();
+      const err = document.getElementById("error");
+      err.style.display = "none";
+
+      if (!token) {
+        err.innerText = "⚠️ Harap isi token yang ingin dihapus!";
+        err.style.display = "block";
+        return;
+      }
+
+      const tokens = await getTokens();
+      if (!tokens.includes(token)) {
+        err.innerText = "⚠️ Token tidak ditemukan!";
+        err.style.display = "block";
+        return;
+      }
+
+      const updated = tokens.filter(t => t !== token);
+      input.value = "";
+      saveTokens(updated, "Token berhasil dihapus");
+    }
+  </script>
+</body>
+</html>
